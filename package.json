@@ -1,0 +1,18 @@
+{
+  "name": "chatroom-display",
+  "version": "1.0.0",
+  "description": "Three-peer WebRTC chatroom with a Raspberry Pi announcement display and an Arduino 'Got it' button",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/scheduler.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.17.1"
+  }
+}

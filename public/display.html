@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Announcement Display</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="display-page">
+  <main class="app">
+    <header class="topbar">
+      <h1>Announcement Display</h1>
+      <div id="peers" class="peers" aria-live="polite"></div>
+    </header>
+
+    <form id="join-form" class="card join">
+      <h2>Start the display</h2>
+      <label>Room key <input id="key" type="password" required /></label>
+      <button type="submit">Start</button>
+      <p class="hint">Clicking Start also unlocks the speaker in the browser.</p>
+    </form>
+
+    <section id="display" hidden>
+      <div id="now" class="now card">
+        <div id="now-sender" class="now-sender">Waiting for messages</div>
+        <div id="now-text" class="now-text"></div>
+        <div id="ack-hint" class="ack-hint" hidden>Press the Got it button to confirm you heard this</div>
+      </div>
+
+      <div class="card controls">
+        <label>Scheduling policy
+          <select id="policy">
+            <option value="fifo">FIFO (arrival order)</option>
+            <option value="priority">Priority (urgent first)</option>
+            <option value="roundrobin">Round Robin (take turns)</option>
+          </select>
+        </label>
+        <label><input id="mute" type="checkbox" /> Mute speech (still shows on screen)</label>
+        <button id="connect-button" type="button">Connect Arduino button</button>
+        <span id="button-status" class="hint">Button not connected. Spacebar works as a test button.</span>
+        <button id="download-log" type="button" class="secondary">Download log (CSV)</button>
+      </div>
+
+      <div class="card">
+        <h2>Queue (<span id="queue-size">0</span>)</h2>
+        <ol id="queue" class="queue"></ol>
+      </div>
+    </section>
+
+    <p id="status" class="status"></p>
+  </main>
+  <script type="module" src="js/display.js"></script>
+</body>
+</html>

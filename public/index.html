@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chatroom</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <h1>Chatroom</h1>
+      <div id="peers" class="peers" aria-live="polite"></div>
+    </header>
+
+    <!-- Step 1: join the private room -->
+    <form id="join-form" class="card join">
+      <h2>Join the room</h2>
+      <label>Your name <input id="name" required maxlength="32" autocomplete="off" /></label>
+      <label>Room key <input id="key" type="password" required /></label>
+      <button type="submit">Join</button>
+    </form>
+
+    <!-- Step 2: chat -->
+    <section id="chat" class="card chat" hidden>
+      <ul id="messages" class="messages" aria-live="polite"></ul>
+      <form id="send-form" class="composer">
+        <input id="text" placeholder="Type a message..." maxlength="280" autocomplete="off" required />
+        <select id="priority" aria-label="Priority">
+          <option value="normal">Normal</option>
+          <option value="high">Urgent</option>
+        </select>
+        <button type="submit">Send</button>
+      </form>
+      <div class="toolbar">
+        <button id="download-log" type="button" class="secondary">Download log (CSV)</button>
+      </div>
+    </section>
+
+    <p id="status" class="status"></p>
+  </main>
+  <script type="module" src="js/chat.js"></script>
+</body>
+</html>

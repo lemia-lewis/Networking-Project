@@ -1,0 +1,65 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --ink: #1d2330;
+  --muted: #5d6677;
+  --line: #dde1e8;
+  --accent: #2f6fde;
+  --accent-soft: #e6eefc;
+  --urgent: #c2410c;
+  --urgent-soft: #fff1e8;
+  --ok: #15803d;
+  --error: #b91c1c;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+.app { max-width: 760px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 1.4rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+
+.join { display: grid; gap: 12px; max-width: 360px; }
+label { display: grid; gap: 4px; font-size: 0.9rem; color: var(--muted); }
+input, select, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.peers { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 0.8rem; padding: 3px 10px; border-radius: 999px; background: #eceef2; color: var(--muted); }
+.chip.ok { background: #e3f5e9; color: var(--ok); }
+
+.chat { display: grid; gap: 12px; }
+.messages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 60vh; overflow-y: auto; }
+.bubble { padding: 8px 12px; border-radius: 10px; max-width: 80%; border: 1px solid var(--line); }
+.bubble.mine { justify-self: end; background: var(--accent-soft); border-color: #c9d9f7; }
+.bubble.theirs { justify-self: start; background: #fff; }
+.bubble.urgent { border-left: 4px solid var(--urgent); }
+.who { font-size: 0.75rem; color: var(--muted); margin-bottom: 2px; }
+.msg-status { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+.msg-status.heard { color: var(--ok); font-weight: 600; }
+.msg-status.error { color: var(--error); }
+
+.composer { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+.toolbar { display: flex; justify-content: flex-end; }
+
+.status { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.status.error { color: var(--error); }
+.hint { font-size: 0.8rem; color: var(--muted); }
+
+/* Display page */
+.display-page .app { max-width: 1000px; }
+.now { min-height: 220px; display: grid; align-content: center; gap: 8px; text-align: center; transition: background 0.3s; }
+.now.urgent { border-left: 6px solid var(--urgent); }
+.now.acked { background: #e3f5e9; }
+.now-sender { font-size: 1.2rem; color: var(--muted); }
+.now-text { font-size: 2.2rem; font-weight: 600; }
+.ack-hint { font-size: 0.95rem; color: var(--accent); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.controls label { display: flex; align-items: center; gap: 6px; }
+.queue { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
