@@ -24,7 +24,8 @@
       <div id="now" class="now card">
         <div id="now-sender" class="now-sender">Waiting for messages</div>
         <div id="now-text" class="now-text"></div>
-        <div id="ack-hint" class="ack-hint" hidden>Press the Got it button to confirm you heard this</div>
+        <div id="ack-hint" class="ack-hint" hidden>Press the Got it button (or Space) to confirm you heard this</div>
+        <button id="got-it" type="button" class="got-it" disabled>Got it ✓</button>
       </div>
 
       <div class="card controls">
@@ -37,7 +38,8 @@
         </label>
         <label><input id="mute" type="checkbox" /> Mute speech (still shows on screen)</label>
         <button id="connect-button" type="button">Connect Arduino button</button>
-        <span id="button-status" class="hint">Button not connected. Spacebar works as a test button.</span>
+        <span id="button-status" class="hint">Arduino not connected. The soft button (Space / Enter / G) still works.</span>
+        <span id="light-status" class="chip">Light: OFF</span>
         <button id="download-log" type="button" class="secondary">Download log (CSV)</button>
       </div>
 

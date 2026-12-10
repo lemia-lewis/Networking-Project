@@ -33,8 +33,21 @@
         <button type="submit">Send</button>
       </form>
       <div class="toolbar">
+        <span class="hint">Ctrl+Enter sends as Urgent</span>
+        <label><input id="speak" type="checkbox" checked /> Read aloud on this laptop</label>
         <button id="download-log" type="button" class="secondary">Download log (CSV)</button>
       </div>
+    </section>
+
+    <!-- Step 3: smart home devices (controlled through the Pi) -->
+    <section id="devices" class="card devices" hidden>
+      <h2>Home devices</h2>
+      <div class="device-row">
+        <span>💡 Light</span>
+        <span id="light-state" class="chip">Waiting for display</span>
+        <button id="light-toggle" type="button" disabled>Turn on</button>
+      </div>
+      <p id="device-note" class="hint"></p>
     </section>
 
     <p id="status" class="status"></p>

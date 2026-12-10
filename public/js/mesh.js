@@ -2,9 +2,14 @@
 // Signaling (offers, answers, ICE candidates) goes through the server's WebSocket.
 // Once a data channel is open, all chat traffic is peer-to-peer.
 
-// LAN testing needs no STUN server. For different networks, add one, e.g.
-// [{ urls: 'stun:stun.l.google.com:19302' }] (a TURN server may also be needed).
-const ICE_SERVERS = [];
+// STUN lets a peer behind a home/campus router learn its public address, so peers on
+// DIFFERENT networks can still connect directly. On the same Wi-Fi it isn't needed (but doesn't hurt).
+// Some strict networks (campus Wi-Fi, phone hotspots) block direct links; then a TURN server
+// has to relay the traffic. Fill in the commented line from a TURN provider if that happens.
+const ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  // { urls: 'turn:YOUR_TURN_SERVER:3478', username: 'USERNAME', credential: 'PASSWORD' },
+];
 
 export const makeId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -17,6 +22,7 @@ export class Mesh {
    * @param {string} opts.key    room key (must match the server's ROOM_KEY)
    * @param {(peer, msg) => void} opts.onMessage  called for every data-channel message
    * @param {(peer) => void} [opts.onPeerOpen]    data channel to a peer opened
+   * @param {(peer) => void} [opts.onPathFound]   found how the link to a peer travels (peer.path)
    * @param {() => void} [opts.onPeersChanged]    peer list or link state changed
    * @param {(text, isError?) => void} [opts.onStatus]
    */
@@ -125,6 +131,7 @@ export class Mesh {
     dc.onopen = () => {
       this.onPeersChanged?.();
       this.onPeerOpen?.(peer);
+      this.detectPath(peer);
     };
     dc.onclose = () => this.onPeersChanged?.();
     dc.onmessage = (e) => {
@@ -136,6 +143,31 @@ export class Mesh {
       }
       this.onMessage(peer, msg);
     };
+  }
+
+  // Asks the browser which ICE candidate pair won, to label the link:
+  //   host  = same network, srflx/prflx = across networks using the address STUN found,
+  //   relay = going through a TURN server (not direct peer-to-peer anymore).
+  async detectPath(peer) {
+    try {
+      const stats = await peer.pc.getStats();
+      let pair = null;
+      stats.forEach((r) => {
+        if (r.type === 'transport' && r.selectedCandidatePairId) pair = stats.get(r.selectedCandidatePairId);
+      });
+      const local = pair && stats.get(pair.localCandidateId);
+      const remote = pair && stats.get(pair.remoteCandidateId);
+      const types = [local?.candidateType, remote?.candidateType];
+      if (!pair) peer.path = 'unknown';
+      else if (types.includes('relay')) peer.path = 'relayed (TURN)';
+      else if (local?.candidateType !== 'host' || remote?.candidateType === 'srflx') peer.path = 'across networks (STUN)';
+      else peer.path = 'same network';
+      peer.pathDetail = `${types[0]} -> ${types[1]}`;
+    } catch {
+      peer.path = 'unknown';
+    }
+    this.onPathFound?.(peer);
+    this.onPeersChanged?.();
   }
 
   removePeer(id) {
