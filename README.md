@@ -11,6 +11,12 @@ Users can switch between server relay and WebRTC. A Raspberry Pi connects as the
 - **Ctrl+Enter** on a laptop sends the message as Urgent.
 - After each announcement the display waits **4 s** for a Got it press before reading the next message (a press skips the wait). The button only ever confirms the message on screen.
 
+## Configure the room key
+
+On the server computer, copy `.env.example` to `.env` beside `server.js` if you don't already have one. Set `ROOM_KEY` to a long random secret. Use quotes if the value contains a # or spaces. Restart the server after editing. An existing environment variable takes precedence.
+
+Keep `.env` private and out of Git. Share only the key with participants. Each browser, including the display, uses the same key in both transport modes. No Cloudflare changes are needed.
+
 ## Run it (one computer)
 
 Requires [Node.js](https://nodejs.org) 18+ and Chrome or Edge.
@@ -20,7 +26,7 @@ npm install     # first time only
 npm start       # starts the server on port 3000
 ```
 
-Open three tabs (room key: `change-me`):
+Open three tabs (use your configured room key):
 
 1. `http://localhost:3000/display.html` → **Start**
 2. `http://localhost:3000` → join as user 1
@@ -47,9 +53,9 @@ On the Pi:
    sudo dpkg -i cloudflared-linux-arm64.deb
    # 32-bit Pi OS: same two lines with cloudflared-linux-arm.deb
    ```
-2. Start the server with a private room key. The link is public, so don't keep `change-me`:
+2. Configure the room key on the Pi as above, then start the server.
    ```bash
-   ROOM_KEY=pick-a-secret npm start
+   npm start
    ```
 3. In a second terminal, open the tunnel:
    ```bash

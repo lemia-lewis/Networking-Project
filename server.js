@@ -1,14 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import dotenv from 'dotenv';
 import express from 'express';
 import { createServer } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { fileURLToPath } from 'node:url';
 
+dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)), quiet: true });
+const key = process.env.ROOM_KEY;
+if (!key?.trim() || key === 'change-me') {
+  console.error('Set a private ROOM_KEY in .env or the server environment before starting.');
+  process.exit(1);
+}
+
 const app = express();
 app.use(express.static(fileURLToPath(new URL('./public', import.meta.url))));
 const server = createServer(app);
 const wss = new WebSocketServer({ server, maxPayload: 8192 });
-const key = process.env.ROOM_KEY || 'change-me';
 const peers = new Map();
 const rooms = new Set(['General']);
 const history = [];
@@ -139,5 +146,4 @@ wss.on('connection', ws => {
 
 server.listen(Number(process.env.PORT ?? 3000), () => {
   console.log('Chat server http://localhost:' + server.address().port);
-  if (key === 'change-me') console.warn('Set ROOM_KEY before sharing the server.');
 });
