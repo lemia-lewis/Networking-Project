@@ -33,7 +33,7 @@ $('join-form').addEventListener('submit', (e) => {
     key: $('key').value,
     onMessage: handleMessage,
     onReady() {
-      for (const msg of outbox.values()) if (!msg.accepted) sendChat(msg);
+      for (const msg of outbox.values()) if (!msg.accepted && msg.mode === 'relay' && mesh.mode === 'relay') sendChat(msg);
     },
     onAccepted(id) {
       const msg = outbox.get(id);
@@ -63,8 +63,9 @@ $('join-form').addEventListener('submit', (e) => {
 $('send-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('text').value.trim();
-  if (!text) return;
+  if (!text || !mesh.canChat()) return;
   const msg = {
+    mode: mesh.mode,
     id: makeId(),
     text,
     priority: $('priority').value,
@@ -114,7 +115,27 @@ $('create-room').onclick = () => {
   if (room) mesh.wsSend({ type: 'create-room', room });
 };
 
+const notices = {
+  rtc: 'WebRTC · Everyone stays visible. Messages go directly to connected peers without server logging or history. Some networks block direct connections.',
+  relay: 'Server relay · The server reads and logs new messages and keeps the last 100 relayed chats in memory. WebRTC messages stay off the server.'
+};
+
+$('transport').onchange = () => {
+  const mode = $('transport').value;
+  $('transport').value = mesh.mode;
+  if (!confirm('Switch everyone, including the display? In-flight messages or receipts may be lost.\n\n' + notices[mode])) return;
+  mesh.wsSend({ type: 'transport', mode });
+};
+
 function sendChat(msg) {
+  if (msg.mode === 'rtc') {
+    for (const peer of mesh.openPeers()) {
+      const sent = mesh.send(peer.id, { type: 'chat', id: msg.id, text: msg.text, priority: msg.priority });
+      log.add({ event: sent ? 'sent' : 'failed', message_id: msg.id, peer: peer.name, priority: msg.priority });
+      if (!sent) setStatus('Could not send to ' + peer.name, true);
+    }
+    return;
+  }
   if (mesh.ready && mesh.wsSend({ type: 'chat', id: msg.id, text: msg.text, priority: msg.priority })) {
     msg.sentAt = Date.now();
     log.add({ event: 'sent', message_id: msg.id, peer: 'all', priority: msg.priority });
@@ -217,8 +238,11 @@ function updateStatusLine(msg) {
 function renderPeers() {
   $('room').replaceChildren(...Array.from(mesh.rooms, r => new Option(r, r)));
   $('room').value = mesh.room;
-  for (const id of ['room', 'create-room', 'text']) $(id).disabled = !mesh.ready;
-  $('send-form').querySelector('button').disabled = !mesh.ready;
+  $('transport').value = mesh.mode || 'relay';
+  $('transport-note').textContent = mesh.ready ? notices[mesh.mode] +
+    (mesh.canChat() ? '' : ' Sending requires at least one peer and all direct links open. Switch to relay if needed.') : 'Connecting...';
+  for (const id of ['room', 'create-room', 'transport']) $(id).disabled = !mesh.ready;
+  $('text').disabled = $('send-form').querySelector('button').disabled = !mesh.canChat();
   // No display connected = can't control the light.
   if (!mesh.openPeers().some((p) => p.role === 'display')) {
     $('light-toggle').disabled = true;
@@ -229,8 +253,8 @@ function renderPeers() {
   box.replaceChildren();
   for (const p of mesh.peers.values()) {
     const chip = document.createElement('span');
-    chip.className = 'chip ok';
-    chip.textContent = p.name + ' · ' + (p.role === 'display' ? 'Display' : p.room);
+    chip.className = mesh.openPeers().includes(p) ? 'chip ok' : 'chip';
+    chip.textContent = p.name + ' · ' + (p.role === 'display' ? 'Display' : p.room) + ' · ' + p.path;
     box.append(chip);
   }
 }

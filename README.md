@@ -2,7 +2,7 @@ Networking-Project: Shared Chatroom and Announcement Display
 
 ELEE 4680 final project by **Noshin** and **Le'Mia**.
 
-Users chat over WebSockets. A Raspberry Pi connects as the display: it shows each message on screen and reads it aloud, one at a time, using FIFO, priority, or Round Robin scheduling. Pressing the Arduino **Got it** button sends a **✓✓ Heard** receipt back to the sender.
+Users can switch between server relay and WebRTC. A Raspberry Pi connects as the display: it shows each message on screen and reads it aloud, one at a time, using FIFO, priority, or Round Robin scheduling. Pressing the Arduino **Got it** button sends a **✓✓ Heard** receipt back to the sender.
 
 - **Smart home light:** the **Home devices** panel on each laptop turns a light on/off. The command goes laptop → server → Pi (WebSocket) → Arduino (serial), and the Arduino's built-in **L** LED is the light. All laptops always show the real state, which the Pi reports.
 - **Soft button:** the on-screen **Got it** button on the display, or **Space / Enter / G**, works the same as the Arduino button.
@@ -59,9 +59,18 @@ On the Pi:
 4. On the Pi, keep using `http://localhost:3000/display.html` (Web Serial for the Arduino only works on localhost).
 5. On each laptop, from **any** Wi-Fi, open the `trycloudflare.com` link and join with the room key.
 
-## Shared rooms and protocol demo
+## Switching transports
 
-Click **Create room** on one laptop, then use **Posting in** to switch rooms. Every room sees the same feed. Names must be unique across the server. Rooms and the last 100 chats live in memory until restart. History appears silently on laptops. The Pi announces live traffic only.
+After joining, use **Transport for everyone** on any chat page. Confirm to switch all rooms and the display together. The server starts in relay mode. New arrivals follow the current setting. Wait for receipts before switching because closing a channel can interrupt delivery.
+
+- **Server relay** sends chat, receipts and device commands through the server. It logs payloads and holds the last 100 relayed chats in memory.
+- **WebRTC** uses a reliable ordered data channel per pair. WebSocket still handles membership, room names and SDP/ICE signaling. The server can list participants but cannot log direct chat content or replay it to late arrivals. Previously displayed chats remain visible. A switch back never uploads direct messages.
+- WebRTC needs at least one other participant and all links open to send chat. Each additional participant adds a link to every existing participant. Google STUN helps discover network addresses. There is no TURN fallback. If a network blocks direct links, switch back to relay.
+- The display reports the active mode. Compare the server terminal in both modes by sending a chat and pressing **Got it**.
+
+## Shared rooms and relay protocol demo
+
+Click **Create room** on one laptop, then use **Posting in** to switch rooms. Every room sees the same feed. Names must be unique across the server. Rooms and the last 100 relayed chats live in memory until restart. History appears silently on laptops. The Pi announces live traffic only.
 
 Open the server terminal and send an urgent message. Each JSON log line shows the time, sender, destination and application payload. The server reads message text. Use demo data and keep logs private. The join key is omitted from logs. HTTPS uses WSS to the tunnel endpoint. Plain HTTP uses unencrypted WS.
 

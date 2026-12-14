@@ -288,12 +288,15 @@ function renderQueue() {
 }
 
 function renderPeers() {
+  $('transport-note').textContent = !mesh.ready ? 'Offline' : mesh.mode === 'rtc'
+    ? 'WebRTC · Direct connections, live messages only'
+    : 'Server relay · Message text logged on server';
   const box = $('peers');
   box.replaceChildren();
   for (const p of mesh.peers.values()) {
     const chip = document.createElement('span');
-    chip.className = 'chip ok';
-    chip.textContent = p.name + ' · ' + (p.role === 'display' ? 'Display' : p.room);
+    chip.className = mesh.openPeers().includes(p) ? 'chip ok' : 'chip';
+    chip.textContent = p.name + ' · ' + (p.role === 'display' ? 'Display' : p.room) + ' · ' + p.path;
     box.append(chip);
   }
 }

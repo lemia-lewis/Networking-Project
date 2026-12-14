@@ -12,6 +12,8 @@ const key = process.env.ROOM_KEY || 'change-me';
 const peers = new Map();
 const rooms = new Set(['General']);
 const history = [];
+let mode = 'relay';
+let generation = 0;
 let nextId = 1;
 
 function send(ws, data) {
@@ -68,8 +70,8 @@ wss.on('connection', ws => {
       ws.info = { id: String(nextId++), name, role, room: rooms.has(msg.room) ? msg.room : 'General' };
       peers.set(ws.info.id, ws);
       trace(ws.info, 'server', { type: 'join' });
-      send(ws, { type: 'welcome', resume: ws.resume, self: ws.info, peers: existing, rooms: [...rooms],
-        history: role === 'user' ? history : [] });
+      send(ws, { type: 'welcome', mode, generation, resume: ws.resume, self: ws.info, peers: existing, rooms: [...rooms],
+        history: mode === 'relay' && role === 'user' ? history : [] });
       broadcast({ type: 'peer-joined', peer: ws.info }, ws);
       return;
     }
@@ -86,6 +88,24 @@ wss.on('connection', ws => {
       me.room = room;
       trace(me, 'server', { type: msg.type, room });
       broadcast({ type: 'room', peer: me });
+      return;
+    }
+    if (user && msg?.type === 'transport') {
+      if (!['relay', 'rtc'].includes(msg.mode)) return error('invalid-mode');
+      if (mode !== msg.mode) {
+        mode = msg.mode;
+        generation++;
+        trace(me, 'all', { type: 'transport', mode });
+        broadcast({ type: 'transport', mode, generation });
+      } else send(ws, { type: 'transport', mode, generation });
+      return;
+    }
+    if (mode === 'rtc') {
+      if (msg?.type !== 'signal') return error('relay-disabled');
+      const target = peers.get(msg.to);
+      if (target && target !== ws && msg.generation === generation) {
+        send(target, { type: 'signal', from: me.id, generation, data: msg.data });
+      }
       return;
     }
     if (user && msg?.type === 'chat') {
