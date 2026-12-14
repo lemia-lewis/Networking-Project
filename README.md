@@ -1,10 +1,10 @@
-Networking-Project: Three-Peer Chatroom and Announcement Display
+Networking-Project: Shared Chatroom and Announcement Display
 
 ELEE 4680 final project by **Noshin** and **Le'Mia**.
 
-Two users chat from their laptops over WebRTC. A Raspberry Pi is the third peer: it shows each message on screen and reads it aloud, one at a time, using FIFO, priority, or Round Robin scheduling. Pressing the Arduino **Got it** button sends a **✓✓ Heard** receipt back to the sender.
+Users chat over WebSockets. A Raspberry Pi connects as the display: it shows each message on screen and reads it aloud, one at a time, using FIFO, priority, or Round Robin scheduling. Pressing the Arduino **Got it** button sends a **✓✓ Heard** receipt back to the sender.
 
-- **Smart home light:** the **Home devices** panel on each laptop turns a light on/off. The command goes laptop → Pi (WebRTC) → Arduino (serial), and the Arduino's built-in **L** LED is the light. Both laptops always show the real state, which the Pi reports.
+- **Smart home light:** the **Home devices** panel on each laptop turns a light on/off. The command goes laptop → server → Pi (WebSocket) → Arduino (serial), and the Arduino's built-in **L** LED is the light. All laptops always show the real state, which the Pi reports.
 - **Soft button:** the on-screen **Got it** button on the display, or **Space / Enter / G**, works the same as the Arduino button.
 - **Waiting LED:** the Pi tells the Arduino when a message is waiting (`WAIT`, or `URGENT` to blink), and `IDLE` once it's acknowledged.
 - **Laptops speak too:** each laptop reads incoming messages and "Your message was heard" out loud (checkbox to turn it off).
@@ -36,7 +36,7 @@ Send a message. After it's read aloud, press **Space** (or click **Got it**) on 
 
 ## Use it from any Wi-Fi (remote access)
 
-The laptops don't have to be on the Pi's network. A free Cloudflare quick tunnel gives the Pi a public `https://` link, and STUN (already set in `public/js/mesh.js`) lets the WebRTC links cross home/campus routers.
+The laptops don't have to be on the Pi's network. A free Cloudflare quick tunnel gives the Pi a public `https://` link.
 
 On the Pi:
 
@@ -59,16 +59,17 @@ On the Pi:
 4. On the Pi, keep using `http://localhost:3000/display.html` (Web Serial for the Arduino only works on localhost).
 5. On each laptop, from **any** Wi-Fi, open the `trycloudflare.com` link and join with the room key.
 
-**Check the connection type** on the name tags at the top of each page:
+## Shared rooms and protocol demo
 
-| Label                    | Meaning                                                       |
-| ------------------------ | ------------------------------------------------------------- |
-| `same network`           | Both on the same Wi-Fi (host candidates)                      |
-| `across networks (STUN)` | Different networks, direct peer-to-peer (server-reflexive)    |
-| `relayed (TURN)`         | Traffic goes through a TURN relay (needs a TURN server added) |
-| `(connecting)` forever   | The network blocks direct links: add a TURN server in `mesh.js` |
+Click **Create room** on one laptop, then use **Posting in** to switch rooms. Every room sees the same feed. Names must be unique across the server. Rooms and the last 100 chats live in memory until restart. History appears silently on laptops. The Pi announces live traffic only.
 
-Only the web page and signaling go through the tunnel. Chat messages, receipts and light commands still travel directly between peers over the WebRTC data channels. The label is also saved in each CSV log (`path` event).
+Open the server terminal and send an urgent message. Each JSON log line shows the time, sender, destination and application payload. The server reads message text. Use demo data and keep logs private. The join key is omitted from logs. HTTPS uses WSS to the tunnel endpoint. Plain HTTP uses unencrypted WS.
+
+1. The browser sends a JSON `join` with name, key, role and optional room. The server returns `welcome` with identity, peers, rooms and history. Peer changes use `peer-joined` and `peer-left`.
+2. A `create-room` or `switch-room` request carries a room name. The server broadcasts a `room` update with the changed peer.
+3. The sender sends one `chat`. The server attaches sender and room, broadcasts a `message` envelope with `from` and `data` to everyone else, and replies `accepted` (Posted).
+4. Receipts and controls use `direct` with a destination peer ID in `to` and payload in `data`. Match IDs across chat, ack (Delivered) and heard (Got it). The CSV RTT includes the relay in both directions.
+5. The server checks sockets with ping/pong every 25 seconds. Unexpected closes trigger retries with delays from 1 to 30 seconds. A private resume token lets the same tab replace a stale socket. Refused joins return to the form.
 
 ## Serial messages (9600 baud, one per line)
 
@@ -80,7 +81,7 @@ Only the web page and signaling go through the tunnel. Chat messages, receipts a
 | Pi → Arduino  | `IDLE`   | Nothing to acknowledge: LED off      |
 | Pi → Arduino  | `LIGHT ON` / `LIGHT OFF` | Smart home light (built-in L LED) |
 
-## Data channel messages (JSON)
+## Application payloads (JSON)
 
 | Type            | Direction        | Fields                 |
 | --------------- | ---------------- | ---------------------- |
@@ -95,7 +96,7 @@ Only the web page and signaling go through the tunnel. Chat messages, receipts a
 
 | Path                     | Purpose                               |
 | ------------------------ | ------------------------------------- |
-| `server.js`              | Signaling server (connects the peers) |
+| `server.js`              | WebSocket relay and static file host |
 | `public/js/chat.js`      | Chat page logic                       |
 | `public/js/display.js`   | Pi display: queue, speech, button     |
 | `public/js/scheduler.js` | FIFO / priority / Round Robin         |

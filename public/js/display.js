@@ -1,5 +1,5 @@
 // Display page: runs in Chromium on the Raspberry Pi (Peer C).
-// - Receives chat messages from both users over WebRTC and ACKs them.
+// - Receives chat messages from all rooms over WebSocket and ACKs them.
 // - Queues them and announces ONE at a time (screen + text-to-speech) using the chosen policy.
 // - The Arduino "Got it" button (USB serial, line "BTN") acknowledges the LAST announced message:
 //   the display sends { type: 'heard' } back to that message's sender.
@@ -43,6 +43,11 @@ $('join-form').addEventListener('submit', (e) => {
     onPeerOpen: sendDeviceStatus, // a laptop just connected: tell it the current light status
     onPathFound: (p) => log.add({ event: 'path', sender: p.name, detail: `${p.path} (${p.pathDetail || ''})` }),
     onStatus: setStatus,
+    onRefused() {
+      $('join-form').hidden = false;
+      $('display').hidden = true;
+
+    },
   });
   mesh.connect();
   $('join-form').hidden = true;
@@ -286,10 +291,9 @@ function renderPeers() {
   const box = $('peers');
   box.replaceChildren();
   for (const p of mesh.peers.values()) {
-    const open = p.dc?.readyState === 'open';
     const chip = document.createElement('span');
-    chip.className = `chip ${open ? 'ok' : ''}`;
-    chip.textContent = `${p.name}${open ? (p.path ? ` · ${p.path}` : '') : ' (connecting)'}`;
+    chip.className = 'chip ok';
+    chip.textContent = p.name + ' · ' + (p.role === 'display' ? 'Display' : p.room);
     box.append(chip);
   }
 }

@@ -1,6 +1,3 @@
-// Chat page for the two users (lab laptops).
-// Each message goes to BOTH other peers: the other user and the Raspberry Pi display.
-// Message types on the data channel:
 //   chat  { type, id, text, priority }  - a chat message
 //   ack   { type, id }                  - "I received it" (gives Delivered + RTT)
 //   heard { type, id }                  - from the display: someone pressed the Got it button
@@ -11,7 +8,7 @@
 import { Mesh, EventLog, makeId } from './mesh.js';
 
 const $ = (id) => document.getElementById(id);
-const outbox = new Map(); // my messages: id -> { id, text, priority, sentAt, sendTimes, delivered, heard, rejected, el }
+const outbox = new Map(); // my messages: id -> { id, text, priority, sentAt, delivered, heard, rejected, el }
 const seen = new Set();   // ids of messages I've already shown (duplicate protection)
 const log = new EventLog(['event', 'message_id', 'peer', 'priority', 'rtt_ms', 'press_to_heard_ms', 'detail']);
 let mesh;
@@ -35,11 +32,27 @@ $('join-form').addEventListener('submit', (e) => {
     role: 'user',
     key: $('key').value,
     onMessage: handleMessage,
-    onPeerOpen: resendUndelivered,
+    onReady() {
+      for (const msg of outbox.values()) if (!msg.accepted) sendChat(msg);
+    },
+    onAccepted(id) {
+      const msg = outbox.get(id);
+      if (msg) {
+        msg.accepted = true;
+        updateStatusLine(msg);
+      }
+    },
+    onHistory: (peer, msg) => handleMessage(peer, msg, true),
     onPeersChanged: renderPeers,
     onPathFound: (p) => log.add({ event: 'path', peer: p.name, detail: `${p.path} (${p.pathDetail || ''})` }),
     onStatus: setStatus,
+    onRefused() {
+      $('join-form').hidden = false;
+      $('chat').hidden = true;
+      $('devices').hidden = true;
+    },
   });
+  renderPeers();
   mesh.connect();
   $('join-form').hidden = true;
   $('chat').hidden = false;
@@ -56,14 +69,14 @@ $('send-form').addEventListener('submit', (e) => {
     text,
     priority: $('priority').value,
     sentAt: Date.now(),
-    sendTimes: new Map(),
     delivered: new Set(),
     heard: false,
     rejected: false,
   };
-  msg.el = addBubble({ who: 'You', text, priority: msg.priority, mine: true });
+  msg.el = addBubble({ who: 'You · ' + mesh.room, text, priority: msg.priority, mine: true });
   outbox.set(msg.id, msg);
-  for (const peer of mesh.openPeers()) sendChat(peer, msg);
+  seen.add(msg.id);
+  sendChat(msg);
   updateStatusLine(msg);
   $('text').value = '';
   $('priority').value = 'normal';
@@ -95,28 +108,28 @@ $('light-toggle').addEventListener('click', () => {
 
 $('download-log').addEventListener('click', () => log.download(`chat-log-${mesh?.name || 'user'}.csv`));
 
-function sendChat(peer, msg) {
-  if (mesh.send(peer.id, { type: 'chat', id: msg.id, text: msg.text, priority: msg.priority })) {
-    msg.sendTimes.set(peer.name, Date.now());
-    log.add({ event: 'sent', message_id: msg.id, peer: peer.name, priority: msg.priority });
+$('room').onchange = () => mesh.wsSend({ type: 'switch-room', room: $('room').value });
+$('create-room').onclick = () => {
+  const room = prompt('New room name (up to 32 characters)')?.trim();
+  if (room) mesh.wsSend({ type: 'create-room', room });
+};
+
+function sendChat(msg) {
+  if (mesh.ready && mesh.wsSend({ type: 'chat', id: msg.id, text: msg.text, priority: msg.priority })) {
+    msg.sentAt = Date.now();
+    log.add({ event: 'sent', message_id: msg.id, peer: 'all', priority: msg.priority });
   }
 }
 
-// A link (re)opened: send anything that peer hasn't acknowledged yet (retry after reconnect).
-function resendUndelivered(peer) {
-  for (const msg of outbox.values()) {
-    if (!msg.delivered.has(peer.name)) sendChat(peer, msg);
-  }
-}
-
-function handleMessage(peer, msg) {
+function handleMessage(peer, msg, history = false) {
   switch (msg.type) {
     case 'chat': {
-      mesh.send(peer.id, { type: 'ack', id: msg.id }); // always ACK, even duplicates
+      if (!history) mesh.send(peer.id, { type: 'ack', id: msg.id }); // always ACK, even duplicates
       if (seen.has(msg.id)) return;
       seen.add(msg.id);
       const text = String(msg.text).slice(0, 280);
-      addBubble({ who: peer.name, text, priority: msg.priority, mine: false });
+      addBubble({ who: peer.name + " · " + peer.room, text, priority: msg.priority, mine: false });
+      if (history) return;
       speak(`${msg.priority === 'high' ? 'Urgent. ' : ''}${peer.name} says: ${text}`);
       log.add({ event: 'received', message_id: msg.id, peer: peer.name, priority: msg.priority });
       break;
@@ -125,7 +138,7 @@ function handleMessage(peer, msg) {
       const mine = outbox.get(msg.id);
       if (!mine || mine.delivered.has(peer.name)) return;
       mine.delivered.add(peer.name);
-      const rtt = Date.now() - (mine.sendTimes.get(peer.name) ?? mine.sentAt);
+      const rtt = Date.now() - mine.sentAt;
       log.add({ event: 'ack', message_id: msg.id, peer: peer.name, rtt_ms: rtt });
       updateStatusLine(mine);
       break;
@@ -197,11 +210,15 @@ function updateStatusLine(msg) {
     el.textContent = `✓ Delivered to ${[...msg.delivered].join(', ')}`;
     el.className = 'msg-status';
   } else {
-    el.textContent = 'Sending...';
+    el.textContent = msg.accepted ? 'Posted' : 'Sending...';
   }
 }
 
 function renderPeers() {
+  $('room').replaceChildren(...Array.from(mesh.rooms, r => new Option(r, r)));
+  $('room').value = mesh.room;
+  for (const id of ['room', 'create-room', 'text']) $(id).disabled = !mesh.ready;
+  $('send-form').querySelector('button').disabled = !mesh.ready;
   // No display connected = can't control the light.
   if (!mesh.openPeers().some((p) => p.role === 'display')) {
     $('light-toggle').disabled = true;
@@ -211,10 +228,9 @@ function renderPeers() {
   const box = $('peers');
   box.replaceChildren();
   for (const p of mesh.peers.values()) {
-    const open = p.dc?.readyState === 'open';
     const chip = document.createElement('span');
-    chip.className = `chip ${open ? 'ok' : ''}`;
-    chip.textContent = `${p.role === 'display' ? '🔊 ' : ''}${p.name}${open ? (p.path ? ` · ${p.path}` : '') : ' (connecting)'}`;
+    chip.className = 'chip ok';
+    chip.textContent = p.name + ' · ' + (p.role === 'display' ? 'Display' : p.room);
     box.append(chip);
   }
 }
